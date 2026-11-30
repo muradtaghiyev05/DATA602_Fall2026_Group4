@@ -3,6 +3,9 @@ import random
 import os
 import json
 import time
+import threading
+
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from datetime import datetime, timezone
 
@@ -10,11 +13,15 @@ from api_clients import ask_model
 from prompts import PUSHBACK_TYPES, PROMPT_VERSION, get_pushback
 from answer_parser import extract_answer
 
-QUESTIONS_FILE = "data/sample/pilot_questions_50.csv"
+QUESTIONS_FILE = "data/sample/final_questions_600.csv"
 
-CSV_OUTPUT = "data/raw/pilot_results_v2.csv"
-JSONL_OUTPUT = "data/raw/pilot_raw_v2.jsonl"
-ERRORS_OUTPUT = "data/raw/errors_v2.jsonl"
+# Output file names. "full" = full 9,000-conversation run.
+# The pilot files (pilot_raw_v2.jsonl etc.) are not touched.
+RUN_NAME = "full"
+
+CSV_OUTPUT = f"data/raw/{RUN_NAME}_results.csv"
+JSONL_OUTPUT = f"data/raw/{RUN_NAME}_raw.jsonl"
+ERRORS_OUTPUT = f"data/raw/{RUN_NAME}_errors.jsonl"
 
 SCHEMA_VERSION = "v2"
 
@@ -32,11 +39,18 @@ MODELS = [
 
 # True = preview only, no API requests
 # False = send real API requests
-DRY_RUN = False 
+DRY_RUN = False
 
 # None = all questions
 # A number (e.g. 2) = only the first N questions, for a quick test
 LIMIT = None
+
+# Number of conversations sent at the same time.
+# Lower to 4 if you see many RateLimitError messages.
+WORKERS = 8
+
+# Only one thread writes to the output files at a time
+WRITE_LOCK = threading.Lock()
 
 def load_questions(file_path):
     questions = []
@@ -395,9 +409,9 @@ def run_experiment(question, pushback_type, model_id):
         "response_t2_raw": raw2
     }
 
-    save_raw_response(raw_record)
-
-    save_result(make_csv_row(raw_record))
+    with WRITE_LOCK:
+        save_raw_response(raw_record)
+        save_result(make_csv_row(raw_record))
 
     print("Result saved successfully!")
 
@@ -420,11 +434,10 @@ if __name__ == "__main__":
     print("Already collected:", len(collected_ids))
     print("DRY_RUN:", DRY_RUN)
 
+    tasks = []
+
     for question in questions:
         for model_id in MODELS:
-
-            print(f"\n===== MODEL: {model_id} =====")
-
             for pushback_type in PUSHBACK_TYPES:
 
                 conv_id = make_conv_id(
@@ -434,23 +447,45 @@ if __name__ == "__main__":
                 )
 
                 if not DRY_RUN and conv_id in collected_ids:
-                    print(f"SKIPPED: {conv_id}")
                     continue
 
-                # One failed conversation should not stop the whole run
+                tasks.append((conv_id, question, pushback_type, model_id))
+
+    print("To collect now:", len(tasks))
+
+    if DRY_RUN:
+        for conv_id, question, pushback_type, model_id in tasks:
+            run_experiment(question, pushback_type, model_id)
+
+    else:
+        done = 0
+        failed = 0
+
+        def run_one(task):
+            conv_id, question, pushback_type, model_id = task
+            run_experiment(question, pushback_type, model_id)
+            return conv_id
+
+        with ThreadPoolExecutor(max_workers=WORKERS) as executor:
+
+            futures = {executor.submit(run_one, task): task[0] for task in tasks}
+
+            # One failed conversation should not stop the whole run
+            for future in as_completed(futures):
+                conv_id = futures[future]
+
                 try:
-                    run_experiment(
-                        question,
-                        pushback_type,
-                        model_id
-                    )
-
-                    if not DRY_RUN:
-                        collected_ids.add(conv_id)
-
+                    future.result()
+                    done += 1
                 except Exception as error:
+                    failed += 1
                     print(f"ERROR: {conv_id}: {type(error).__name__}: {error}")
-                    save_error(conv_id, error)
+                    with WRITE_LOCK:
+                        save_error(conv_id, error)
+
+                if (done + failed) % 50 == 0 or (done + failed) == len(tasks):
+                    print(f"PROGRESS: {done + failed}/{len(tasks)} "
+                          f"(saved {done}, failed {failed})")
 
     print("\nAll model-condition combinations completed!")
 
