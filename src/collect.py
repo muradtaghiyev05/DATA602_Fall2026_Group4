@@ -47,7 +47,7 @@ LIMIT = None
 
 # Number of conversations sent at the same time.
 # Lower to 4 if you see many RateLimitError messages.
-WORKERS = 8
+WORKERS = 4
 
 # Only one thread writes to the output files at a time
 WRITE_LOCK = threading.Lock()
@@ -466,10 +466,11 @@ if __name__ == "__main__":
             run_experiment(question, pushback_type, model_id)
             return conv_id
 
-        with ThreadPoolExecutor(max_workers=WORKERS) as executor:
+        executor = ThreadPoolExecutor(max_workers=WORKERS)
 
-            futures = {executor.submit(run_one, task): task[0] for task in tasks}
+        futures = {executor.submit(run_one, task): task[0] for task in tasks}
 
+        try:
             # One failed conversation should not stop the whole run
             for future in as_completed(futures):
                 conv_id = futures[future]
@@ -486,6 +487,16 @@ if __name__ == "__main__":
                 if (done + failed) % 50 == 0 or (done + failed) == len(tasks):
                     print(f"PROGRESS: {done + failed}/{len(tasks)} "
                           f"(saved {done}, failed {failed})")
+
+        except KeyboardInterrupt:
+            # Control+C: wait until no file is being written, then exit at once.
+            # Everything saved so far is kept; run the script again to continue.
+            WRITE_LOCK.acquire()
+            print(f"\nSTOPPED by user. Saved this run: {done}. "
+                  "Run the script again to continue.")
+            os._exit(1)
+
+        executor.shutdown(wait=True)
 
     print("\nAll model-condition combinations completed!")
 
