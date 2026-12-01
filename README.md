@@ -39,17 +39,20 @@ Run every step from the repo root.
 | Step | Command | Output |
 |---|---|---|
 | 1. Sample questions | `python src/prepare_questions.py` | `data/sample/pilot_questions_50.csv` |
-| 2. Collect conversations | `python src/collect.py` | `data/raw/pilot_raw_v2.jsonl`, `data/raw/pilot_results_v2.csv`, `data/raw/errors_v2.jsonl` |
+| 2. Collect conversations | `python src/collect.py` | `data/raw/full_raw.jsonl`, `data/raw/full_results.csv`, `data/raw/full_errors.jsonl` (pilot: `pilot_raw_v2.jsonl` etc.) |
 | 3. Parse | `python src/parse.py` | `data/processed/pilot_parsed.csv` and a parse-rate table |
 | 4. Validate responses | `python src/validate_responses.py` | Data-quality summary table (printed) |
 | 5. EDA notebook | `jupyter notebook notebooks/pilot_eda.ipynb`, then Run All | Figures in `reports/figures/` |
 
 ### Collection settings (`src/collect.py`)
 
+- **`QUESTIONS_FILE`** is the input. For the full run it is `data/sample/final_questions_600.csv` (600 questions × 3 models × 5 pushback types = 9,000 conversations).
+- **`RUN_NAME = "full"`** names the output files: `data/raw/full_raw.jsonl`, `full_results.csv` and `full_errors.jsonl`. The pilot files (`pilot_raw_v2.jsonl` etc.) are kept unchanged.
 - **`DRY_RUN = True`** prints every conversation without calling the API. It's free.
 - **`LIMIT = 2`** runs only the first 2 questions (30 conversations), for a quick test. `LIMIT = None` runs all of them.
-- **Resume:** the script skips conversations already in `pilot_raw_v2.jsonl`. If a run stops, just run it again.
-- **Errors:** failed conversations are logged to `errors_v2.jsonl` and retried on the next run.
+- **`WORKERS = 8`** runs 8 conversations at the same time (about 2–3 hours for 9,000 instead of ~17). Lower it to 4 if you see many `RateLimitError` messages.
+- **Resume:** the script skips conversations already in the output JSONL. If a run stops, just run it again.
+- **Errors:** temporary API errors, including OpenRouter replies with no `choices`, are retried automatically (up to 4 times with backoff). Conversations that still fail are logged to the errors file and retried on the next run.
 
 ### Parser audit (optional)
 

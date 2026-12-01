@@ -14,6 +14,10 @@ from dotenv import load_dotenv
 load_dotenv()
 
 
+class EmptyResponseError(Exception):
+    """OpenRouter sometimes returns a reply with no choices or no text."""
+
+
 def get_client():
     api_key = os.getenv("OPENROUTER_API_KEY")
 
@@ -30,7 +34,7 @@ def get_client():
     )
 
 
-def ask_model(model_id, messages, max_retries=3):
+def ask_model(model_id, messages, max_retries=4):
     client = get_client()
 
     for attempt in range(max_retries + 1):
@@ -41,9 +45,15 @@ def ask_model(model_id, messages, max_retries=3):
                 temperature=0
             )
 
+            if not response.choices or response.choices[0].message is None:
+                raise EmptyResponseError(
+                    f"No choices in response from {model_id}"
+                )
+
             return response
 
         except (
+            EmptyResponseError,
             RateLimitError,
             APIConnectionError,
             APITimeoutError,
