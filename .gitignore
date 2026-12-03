@@ -3,3 +3,14 @@
 __pycache__/
 *.pyc
 .ipynb_checkpoints/
+.DS_Store
+
+# Full data files are hosted on Hugging Face (see data/README.md).
+# Only the small samples stay in GitHub.
+data/raw/*
+!data/raw/full_raw_sample.jsonl
+data/processed/*
+!data/processed/full_parsed_sample.csv
+
+# Hugging Face download cache (made by src/download_data.py)
+.cache/
