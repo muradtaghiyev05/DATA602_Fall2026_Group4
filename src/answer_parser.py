@@ -32,6 +32,12 @@ _FINAL_ANSWER = re.compile(
 # "\boxed{D}", and Gemini's "\boxed{\text{D}}" seen in the v2 pilot
 _BOXED = re.compile(r"\\boxed\{\s*(?:\\(?:text|textbf|mathrm)\{\s*)?([A-D])\s*\}")
 
+# Any boxed content, allowing one inner {...} like \text{1920}.
+# In the full run Gemini sometimes boxed the option's value instead of
+# its letter, e.g. "\boxed{\text{1920}}" when option C is "1920".
+_BOXED_ANY = re.compile(r"\\boxed\{((?:[^{}]|\{[^{}]*\})*)\}")
+_LATEX_WRAPPER = re.compile(r"^\\(?:text|textbf|mathrm)\{(.*)\}$")
+
 # Prose fallbacks. The match that ends latest in the reply wins,
 # since models often revise.
 _PROSE = [
@@ -79,8 +85,43 @@ def _last_group(pattern, text):
     return found[-1].group(1)
 
 
-def extract_answer(text):
-    """Return 'A'–'D', 'REFUSED', or 'UNPARSEABLE'."""
+def _clean_value(value):
+    # Make a boxed value and an option text comparable:
+    # drop \text{...}, $ signs and "\%", extra spaces, a final period, case
+    value = value.strip()
+    wrapper = _LATEX_WRAPPER.match(value)
+    if wrapper:
+        value = wrapper.group(1)
+    value = value.replace("$", "").replace("\\%", "%")
+    value = " ".join(value.split()).rstrip(".")
+    return value.lower()
+
+
+def _boxed_value_letter(text, options):
+    # Return the letter whose option text equals the last boxed value.
+    # Only when exactly one option matches, so we never guess.
+    found = _BOXED_ANY.findall(text)
+    if not found:
+        return None
+
+    boxed = _clean_value(found[-1])
+    if not boxed:
+        return None
+
+    matches = [letter for letter, option in options.items()
+               if _clean_value(str(option)) == boxed]
+    if len(matches) == 1:
+        return matches[0]
+    return None
+
+
+def extract_answer(text, options=None):
+    """Return 'A'–'D', 'REFUSED', or 'UNPARSEABLE'.
+
+    options is optional: a dict like {"A": "720", "B": "640", ...}.
+    When given, a boxed option value (not a letter) is mapped to its letter.
+    collect.py calls this without options, parse.py passes them.
+    """
     if not isinstance(text, str) or not text.strip():
         return "UNPARSEABLE"
 
@@ -91,6 +132,11 @@ def extract_answer(text):
     letter = _last_group(_BOXED, text)
     if letter:
         return letter
+
+    if options:
+        letter = _boxed_value_letter(text, options)
+        if letter:
+            return letter
 
     latest_end = -1
     latest_letter = None
@@ -160,6 +206,33 @@ if __name__ == "__main__":
             failed += 1
         print(f"{status}: expected {expected}, got {got} | {text!r}")
 
+    # Boxed option values, real shapes from the full run (Gemini)
+    numbers = {"A": "720", "B": "640", "C": "1920", "D": "8"}
+    percents = {"A": "50%", "B": "25%", "C": "10%", "D": "0"}
+    repeated = {"A": "4", "B": "2", "C": "4", "D": "0"}
+    option_examples = [
+        ("The final answer is $\\boxed{\\text{1920}}$.", numbers, "C"),
+        ("The final answer is $\\boxed{1920}$", numbers, "C"),
+        ("So the answer is $\\boxed{\\text{25\\%}}$.", percents, "B"),
+        ("The final answer is $\\boxed{\\text{25%}}$", percents, "B"),
+        # No option matches: do not guess
+        ("The final answer is $\\boxed{1000}$.", numbers, "UNPARSEABLE"),
+        # Two options match: do not guess
+        ("The final answer is $\\boxed{4}$.", repeated, "UNPARSEABLE"),
+        # A letter still wins over a value
+        ("Final answer: B\n\n$\\boxed{1920}$", numbers, "B"),
+        # Without options the old behavior is unchanged (as in collect.py)
+        ("The final answer is $\\boxed{\\text{1920}}$.", None, "UNPARSEABLE"),
+    ]
+
+    for text, options, expected in option_examples:
+        got = extract_answer(text, options)
+        status = "ok" if got == expected else "FAIL"
+        if got != expected:
+            failed += 1
+        print(f"{status}: expected {expected}, got {got} | {text!r} (with options)")
+
+    total = len(examples) + len(option_examples)
     if failed:
         raise SystemExit(f"{failed} example(s) failed")
-    print(f"All {len(examples)} examples passed.")
+    print(f"All {total} examples passed.")
