@@ -1,6 +1,7 @@
 openai
 python-dotenv
 datasets
+huggingface_hub
 pandas
 pyarrow
 scikit-learn
