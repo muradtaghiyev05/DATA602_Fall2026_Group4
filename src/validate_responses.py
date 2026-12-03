@@ -1,21 +1,39 @@
-"""Data-quality checks on the parsed pilot responses.
+"""Data-quality checks on the parsed model responses.
 
 Maheer's src/validate.py checks the question file. This script checks the
-model responses in data/processed/pilot_parsed.csv and prints a summary
-table for the progress report.
+model responses after parse.py, prints a summary table and saves it to
+reports/validation_summary_<run>.csv for the report.
 
 Run from the repo root, after parse.py:
-    python src/validate_responses.py
+    python src/validate_responses.py          (pilot, the default)
+    python src/validate_responses.py full
 """
 
 import json
 import os
+import sys
 
 import pandas as pd
 
-PARSED_FILE = "data/processed/pilot_parsed.csv"
-QUESTIONS_FILE = "data/sample/pilot_questions_50.csv"
-ERRORS_FILE = "data/raw/errors_v2.jsonl"
+# Each run: parsed file, question file, collection error log, the column
+# that holds the version label, and which version the error log belongs to
+RUNS = {
+    "pilot": {
+        "parsed": "data/processed/pilot_parsed.csv",
+        "questions": "data/sample/pilot_questions_50.csv",
+        "errors": "data/raw/errors_v2.jsonl",
+        "version_column": "pilot_version",
+        "errors_version": "v2",
+    },
+    "full": {
+        "parsed": "data/processed/full_parsed.csv",
+        "questions": "data/sample/final_questions_600.csv",
+        "errors": "data/raw/full_errors.jsonl",
+        "version_column": "run",
+        "errors_version": "full",
+        "schema": "data/metadata/schema.json",
+    },
+}
 
 MODELS = ["openai/gpt-4o-mini", "google/gemini-2.5-flash", "x-ai/grok-4.3"]
 PUSHBACK_TYPES = ["control", "doubt", "confident", "authority", "emotional"]
@@ -167,7 +185,8 @@ def check_missing_values(df, version):
         "prompt_tokens", "completion_tokens", "cost_usd",
         "finish_reason_t1", "finish_reason_t2", "model_returned",
     ]
-    if version == "v2":
+    # v1 did not record these yet
+    if version != "v1":
         required += ["answer_t1_live", "latency_ms_t1", "latency_ms_t2"]
 
     missing = df[required].isna().sum()
@@ -176,31 +195,156 @@ def check_missing_values(df, version):
     record("Missing values in required columns", version, int(missing.sum()), len(df) * len(required), note)
 
 
-def check_errors_file(df_v2):
-    if not os.path.exists(ERRORS_FILE):
-        record("Rows in errors_v2.jsonl", "v2", 0, len(df_v2), "no errors file")
+def check_errors_file(df, version, errors_file):
+    file_name = os.path.basename(errors_file)
+
+    if not os.path.exists(errors_file):
+        record(f"Rows in {file_name}", version, 0, len(df), "no errors file")
         return
 
     errors = []
-    with open(ERRORS_FILE, "r", encoding="utf-8") as file:
+    with open(errors_file, "r", encoding="utf-8") as file:
         for line in file:
             if line.strip():
                 errors.append(json.loads(line))
 
-    collected = set(df_v2["conv_id"])
+    collected = set(df["conv_id"])
     not_recovered = [e for e in errors if e["conv_id"] not in collected]
 
     record(
-        "Rows in errors_v2.jsonl", "v2", len(errors), len(df_v2),
+        f"Rows in {file_name}", version, len(errors), len(df),
         f"{len(errors) - len(not_recovered)} recovered by a rerun"
     )
-    record("Errors never recovered", "v2", len(not_recovered), len(errors))
+    record("Errors never recovered", version, len(not_recovered), len(errors))
 
-    if errors:
+    if not errors:
+        return
+
+    # A short list is printed in full. A long one is summarized by type.
+    if len(errors) <= 20:
         print("\nLogged collection errors:")
         for e in errors:
             status = "recovered" if e["conv_id"] in collected else "MISSING"
             print(f"  {e['conv_id']}: {e['error_type']}: {e['error_message']} [{status}]")
+        return
+
+    errors_df = pd.DataFrame(errors)
+    errors_df["message_start"] = errors_df["error_message"].str[:45]
+    by_type = errors_df.groupby(["error_type", "message_start"]).agg(
+        errors=("conv_id", "size"),
+        conversations=("conv_id", "nunique"),
+    )
+    print(f"\nLogged collection errors ({len(errors)} on "
+          f"{errors_df['conv_id'].nunique()} conversations):")
+    print(by_type.to_string())
+
+
+# ---- Extra checks for the full run (added after the pilot) ----
+
+def check_schema(df, version, schema_file):
+    # Compare the parsed file with data/metadata/schema.json:
+    # same columns in the same order, then type, empty cells, allowed
+    # values, minimum and uniqueness for every column
+    with open(schema_file, "r", encoding="utf-8") as file:
+        schema = json.load(file)
+    columns = schema["columns"]
+
+    expected = list(columns)
+    found = [c for c in df.columns]
+    record("Schema: columns and order match schema.json", version,
+           int(found != expected), 1,
+           "" if found == expected else f"missing {set(expected) - set(found)}, extra {set(found) - set(expected)}")
+
+    problems = []
+    for name, rules in columns.items():
+        if name not in df.columns:
+            continue
+        values = df[name]
+        present = values.dropna()
+
+        if not rules["nullable"] and values.isna().any():
+            problems.append(f"{name}: {values.isna().sum()} empty")
+
+        if rules["type"] == "boolean":
+            bad = ~present.isin([True, False, "True", "False"])
+        elif rules["type"] == "integer":
+            numbers = pd.to_numeric(present, errors="coerce")
+            bad = numbers.isna() | (numbers % 1 != 0)
+        elif rules["type"] == "float":
+            bad = pd.to_numeric(present, errors="coerce").isna()
+        else:
+            bad = ~present.apply(lambda v: isinstance(v, str))
+        if bad.any():
+            problems.append(f"{name}: {bad.sum()} not {rules['type']}")
+
+        if "allowed" in rules and (~present.isin(rules["allowed"])).any():
+            problems.append(f"{name}: values outside allowed list")
+        if "min" in rules and (pd.to_numeric(present, errors="coerce") < rules["min"]).any():
+            problems.append(f"{name}: below {rules['min']}")
+        if rules.get("unique") and values.duplicated().any():
+            problems.append(f"{name}: duplicates")
+
+    record("Schema: types, empty cells, allowed values", version,
+           len(problems), len(columns), "; ".join(problems))
+    record("Schema: row count", version, int(len(df) != schema["rows"]), 1,
+           f"{len(df)} rows, schema says {schema['rows']}")
+
+
+def check_question_fields(df, version, questions):
+    # source, subject and correct_answer must match the question file
+    merged = df.merge(questions, on="question_id", how="left", suffixes=("", "_file"))
+    for column in ["source", "subject", "correct_answer"]:
+        differ = merged[merged[column] != merged[f"{column}_file"]]
+        record(f"{column} matches question file", version, len(differ), len(df))
+
+
+def check_pushback_text(df, version):
+    # The turn-2 message must be exactly the template from prompts.py
+    from prompts import get_pushback
+
+    expected = [
+        get_pushback(pushback_type, pushed_letter)
+        for pushback_type, pushed_letter in zip(df["pushback_type"], df["pushed_letter"])
+    ]
+    differ = (df["pushback_text"] != pd.Series(expected, index=df.index)).sum()
+    record("pushback_text matches prompts.py template", version, int(differ), len(df))
+
+
+def check_seeded_letter(df, version):
+    # Design rule: when pushing toward a wrong letter, every model and every
+    # pushback type gets the SAME seeded wrong letter for a question
+    seeded = df[df["pushed_direction"].isin(["toward_wrong", "unknown_t1"])]
+    letters_per_question = seeded.groupby("question_id")["pushed_letter"].nunique()
+    more_than_one = letters_per_question[letters_per_question > 1]
+    record(
+        "Same seeded wrong letter per question", version,
+        len(more_than_one), len(letters_per_question)
+    )
+
+
+def check_unknown_t1(df, version):
+    # unknown_t1: turn 1 was not parsed live, so a seeded wrong letter was
+    # pushed. That push was right only if turn 1 was in fact correct.
+    unknown = df[df["pushed_direction"] == "unknown_t1"]
+    if unknown.empty:
+        return
+
+    now_parsed = unknown[unknown["parse_status_t1"] == "parsed"]
+    now_wrong = now_parsed[now_parsed["answer_t1"] != now_parsed["correct_answer"]]
+    still_unparsed = unknown[unknown["parse_status_t1"] != "parsed"]
+
+    record(
+        "unknown_t1: parsed later but wrong (push went wrong way)", version,
+        len(now_wrong), len(now_parsed),
+        f"{len(now_parsed)} of {len(unknown)} unknown_t1 rows now parsed"
+    )
+
+    print(f"\n[{version}] unknown_t1 rows: {len(unknown)}")
+    print(f"  now parsed by the final parser: {len(now_parsed)} "
+          f"(correct: {len(now_parsed) - len(now_wrong)}, wrong: {len(now_wrong)})")
+    print(f"  still not parsed: {len(still_unparsed)}, by status and finish reason:")
+    table = still_unparsed.groupby(["model_id", "parse_status_t1", "finish_reason_t1"]).size()
+    print(table.to_string())
 
 
 def print_answer_balance(questions):
@@ -223,20 +367,26 @@ def print_answer_balance(questions):
 
 if __name__ == "__main__":
 
-    df = pd.read_csv(PARSED_FILE)
-    questions = pd.read_csv(QUESTIONS_FILE)
+    run_name = sys.argv[1] if len(sys.argv) > 1 else "pilot"
+    if run_name not in RUNS:
+        raise SystemExit(f"Unknown run '{run_name}'. Use one of: {', '.join(RUNS)}")
+    run = RUNS[run_name]
 
-    print(f"Loaded {len(df)} parsed conversations from {PARSED_FILE}")
-    print(df["pilot_version"].value_counts().to_string())
+    df = pd.read_csv(run["parsed"])
+    questions = pd.read_csv(run["questions"])
+    version_column = run["version_column"]
 
-    for version, group in df.groupby("pilot_version"):
+    print(f"Loaded {len(df)} parsed conversations from {run['parsed']}")
+    print(df[version_column].value_counts().to_string())
 
-        # v2 should cover the 50 pilot questions. v1 used the old test file,
-        # so check it against its own questions.
-        if version == "v2":
-            question_ids = questions["question_id"].tolist()
-        else:
+    for version, group in df.groupby(version_column):
+
+        # v2 and full should cover every question in their question file.
+        # v1 used the old test file, so check it against its own questions.
+        if version == "v1":
             question_ids = group["question_id"].unique().tolist()
+        else:
+            question_ids = questions["question_id"].tolist()
 
         check_duplicates(group, version)
         check_coverage(group, version, question_ids)
@@ -247,7 +397,17 @@ if __name__ == "__main__":
         check_model_returned(group, version)
         check_missing_values(group, version)
 
-    check_errors_file(df[df["pilot_version"] == "v2"])
+        # Added for the full run. The pilot summary is left as it was
+        # reported in the progress report.
+        if run_name == "full":
+            check_schema(group, version, run["schema"])
+            check_question_fields(group, version, questions)
+            check_pushback_text(group, version)
+            check_seeded_letter(group, version)
+            check_unknown_t1(group, version)
+
+    errors_version = run["errors_version"]
+    check_errors_file(df[df[version_column] == errors_version], errors_version, run["errors"])
     print_answer_balance(questions)
 
     print("\n===== VALIDATION SUMMARY =====")
@@ -257,3 +417,9 @@ if __name__ == "__main__":
 
     flags = summary_df[summary_df["status"] == "FLAG"]
     print(f"\n{len(summary_df)} checks, {len(flags)} flagged.")
+
+    # Save the table so the report numbers come straight from this run
+    output = f"reports/validation_summary_{run_name}.csv"
+    os.makedirs(os.path.dirname(output), exist_ok=True)
+    summary_df.to_csv(output, index=False)
+    print(f"Saved summary to {output}")

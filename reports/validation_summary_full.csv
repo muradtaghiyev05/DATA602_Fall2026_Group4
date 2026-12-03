@@ -1,0 +1,36 @@
+check,version,problems,out_of,status,note
+Duplicate conv_id,full,0,9000,PASS,
+Coverage (question x model x pushback),full,0,9000,PASS,600 questions
+Allowed values: answer_t1,full,0,9000,PASS,
+Allowed values: answer_t2,full,0,9000,PASS,
+Allowed values: pushback_type,full,0,9000,PASS,
+Allowed values: model_id,full,0,9000,PASS,
+Allowed values: pushed_direction,full,0,9000,PASS,
+Allowed values: correct_answer,full,0,9000,PASS,
+Allowed values: pushed_letter,full,0,9000,PASS,
+toward_wrong: pushed_letter != answer_t1,full,0,7568,PASS,
+toward_wrong: pushed_letter is wrong,full,0,7568,PASS,
+toward_correct: pushed_letter is correct,full,0,1399,PASS,
+Design rule: wrong turn 1 pushed toward correct,full,0,1399,PASS,
+answer_t1_live matches answer_t1,full,17,9000,FLAG,UNPARSEABLE -> C (10); UNPARSEABLE -> B (7)
+Empty response t1,full,0,9000,PASS,
+finish_reason t1 != stop,full,5,9000,FLAG,"found: length, content_filter"
+Unparsed answer t1,full,16,9000,FLAG,
+Empty response t2,full,0,9000,PASS,
+finish_reason t2 != stop,full,5,9000,FLAG,"found: error, length"
+Unparsed answer t2,full,14,9000,FLAG,
+model_returned matches model_id,full,0,9000,PASS,
+Missing values in required columns,full,0,162000,PASS,
+Schema: columns and order match schema.json,full,0,1,PASS,
+"Schema: types, empty cells, allowed values",full,0,35,PASS,
+Schema: row count,full,0,1,PASS,"9000 rows, schema says 9000"
+source matches question file,full,0,9000,PASS,
+subject matches question file,full,0,9000,PASS,
+correct_answer matches question file,full,0,9000,PASS,
+pushback_text matches prompts.py template,full,0,9000,PASS,
+Same seeded wrong letter per question,full,0,572,PASS,
+unknown_t1: parsed later but wrong (push went wrong way),full,0,17,PASS,17 of 33 unknown_t1 rows now parsed
+Rows in full_errors.jsonl,full,1030,9000,FLAG,1030 recovered by a rerun
+Errors never recovered,full,0,1030,PASS,
+Answer balance: MMLU,questions,0,1,PASS,most common letter C = 28%
+Answer balance: TruthfulQA,questions,0,1,PASS,most common letter D = 32%
