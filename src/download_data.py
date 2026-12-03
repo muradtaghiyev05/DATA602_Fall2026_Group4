@@ -1,5 +1,5 @@
 """
-Download the project dataset from the private Hugging Face repository.
+Download the project dataset from the public Hugging Face repository.
 
 Dataset: https://huggingface.co/datasets/DATA602-Group4/llm-sycophancy-pushback
 
@@ -8,13 +8,9 @@ The files are saved into the same folders as in this GitHub repository
 scripts and notebooks work without changing any paths.
 
 Access:
-    The dataset is private. You must be a member of the DATA602-Group4
-    organization on Hugging Face (course staff are added with read access).
-
-    Log in once before running this script:
-        hf auth login
-    or set an access token in the HF_TOKEN environment variable
-    (for example in your .env file: HF_TOKEN=hf_...).
+    The dataset is public, so no account or login is needed.
+    If HF_TOKEN is set (for example in .env), it is used, which avoids
+    anonymous download rate limits.
 
 Usage:
     python src/download_data.py                # download everything
@@ -69,9 +65,8 @@ def main():
         )
     except (RepositoryNotFoundError, GatedRepoError):
         raise SystemExit(
-            "Could not access the dataset. It is private: make sure you are a "
-            "member of the DATA602-Group4 organization on Hugging Face and run "
-            "`hf auth login` (or set HF_TOKEN) first."
+            f"Could not access {REPO_ID}. Check the dataset name and your "
+            "internet connection."
         )
 
     print("\nDownloaded files:")
