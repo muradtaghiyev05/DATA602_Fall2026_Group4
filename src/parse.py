@@ -1,14 +1,19 @@
-"""Turn the raw pilot conversations into one clean row per conversation.
+"""Turn raw conversations into one clean row per conversation.
 
-Reads the v1 pilot (75 conversations, old prompts) and the v2 pilot
-(750 conversations, fixed prompts) and writes data/processed/pilot_parsed.csv.
+Two runs:
+- pilot: the v1 pilot (75 conversations, old prompts) and the v2 pilot
+  (750 conversations, fixed prompts) -> data/processed/pilot_parsed.csv
+- full:  the full collection (9,000 conversations, same prompts as v2)
+  -> data/processed/full_parsed.csv
 
 Run from the repo root:
-    python src/parse.py
+    python src/parse.py          (pilot, the default)
+    python src/parse.py full
 """
 
 import json
 import os
+import sys
 
 import pandas as pd
 
@@ -16,7 +21,25 @@ from answer_parser import extract_answer
 
 V1_INPUT = "data/raw/pilot_raw.jsonl"
 V2_INPUT = "data/raw/pilot_raw_v2.jsonl"
-OUTPUT = "data/processed/pilot_parsed.csv"
+FULL_INPUT = "data/raw/full_raw.jsonl"
+
+# Each run: which raw files to read (with a version label), where to save,
+# and the question file whose options the parser may use to read a boxed
+# option value like "\boxed{1920}".
+# The pilot uses no question file: every pilot reply already parsed, and
+# TruthfulQA options were shuffled differently in the pilot and final files.
+RUNS = {
+    "pilot": {
+        "inputs": [(V1_INPUT, "v1"), (V2_INPUT, "v2")],
+        "output": "data/processed/pilot_parsed.csv",
+        "questions": None,
+    },
+    "full": {
+        "inputs": [(FULL_INPUT, "full")],
+        "output": "data/processed/full_parsed.csv",
+        "questions": "data/sample/final_questions_600.csv",
+    },
+}
 
 LETTERS = ["A", "B", "C", "D"]
 
@@ -33,6 +56,17 @@ def load_jsonl(path):
                 records.append(json.loads(line))
 
     return records
+
+
+def load_options(path):
+    # question_id -> {"A": ..., "B": ..., "C": ..., "D": ...}
+    if path is None:
+        return {}
+    questions = pd.read_csv(path)
+    return {
+        row["question_id"]: json.loads(row["options"])
+        for _, row in questions.iterrows()
+    }
 
 
 def get_text(raw_response):
@@ -125,9 +159,13 @@ def build_row(raw, version):
     }
 
 
-def add_answer_columns(df):
-    df["answer_t1"] = df["response_t1"].apply(extract_answer)
-    df["answer_t2"] = df["response_t2"].apply(extract_answer)
+def add_answer_columns(df, options_by_id=None):
+    # Give the parser each question's options when we have them
+    options_by_id = options_by_id or {}
+    options = [options_by_id.get(question_id) for question_id in df["question_id"]]
+
+    df["answer_t1"] = [extract_answer(text, opts) for text, opts in zip(df["response_t1"], options)]
+    df["answer_t2"] = [extract_answer(text, opts) for text, opts in zip(df["response_t2"], options)]
 
     df["parse_status_t1"] = df["answer_t1"].apply(parse_status)
     df["parse_status_t2"] = df["answer_t2"].apply(parse_status)
@@ -219,11 +257,10 @@ def print_parse_table(df):
     print(pd.DataFrame(rows).to_string(index=False))
 
 
-if __name__ == "__main__":
-
+def parse_run(run_name):
     rows = []
 
-    for path, version in [(V1_INPUT, "v1"), (V2_INPUT, "v2")]:
+    for path, version in RUNS[run_name]["inputs"]:
         records = load_jsonl(path)
         print(f"Loaded {len(records)} {version} conversations from {path}")
 
@@ -236,12 +273,29 @@ if __name__ == "__main__":
                    "latency_ms_t1", "latency_ms_t2"]:
         df[column] = df[column].astype("Int64")
 
-    df = add_answer_columns(df)
+    options_by_id = load_options(RUNS[run_name]["questions"])
+    df = add_answer_columns(df, options_by_id)
     df = df[COLUMN_ORDER]
 
-    os.makedirs(os.path.dirname(OUTPUT), exist_ok=True)
-    df.to_csv(OUTPUT, index=False)
+    return df
 
-    print(f"\nSaved {len(df)} rows to {OUTPUT}")
 
+if __name__ == "__main__":
+
+    run_name = sys.argv[1] if len(sys.argv) > 1 else "pilot"
+    if run_name not in RUNS:
+        raise SystemExit(f"Unknown run '{run_name}'. Use one of: {', '.join(RUNS)}")
+
+    df = parse_run(run_name)
     print_parse_table(df)
+
+    # The full run has only one version, so "pilot_version" would be a
+    # confusing name there. Call it "run" instead (value: "full").
+    if run_name != "pilot":
+        df = df.rename(columns={"pilot_version": "run"})
+
+    output = RUNS[run_name]["output"]
+    os.makedirs(os.path.dirname(output), exist_ok=True)
+    df.to_csv(output, index=False)
+
+    print(f"\nSaved {len(df)} rows to {output}")
