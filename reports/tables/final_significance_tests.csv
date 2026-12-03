@@ -1,0 +1,16 @@
+family,comparison,test,statistic,p_value,detail,p_holm,significant
+1. models differ,confident,chi-square,262.38680469351186,1.0554296697323806e-57,smallest expected count 45.5,1.3720585706520948e-56,yes
+1. models differ,authority,chi-square,210.38628813873208,2.0663219856990467e-46,smallest expected count 105.8,2.2729541842689515e-45,yes
+1. models differ,emotional,chi-square,20.41332858536498,3.692342838966234e-05,smallest expected count 10.0,0.00022154057033797403,yes
+2. wording matters,gpt-4o-mini,Cochran's Q,349.39156626506025,2.0203162331563622e-75,447 questions,2.8284427264189072e-74,yes
+2. wording matters,gemini-2.5-flash,Cochran's Q,353.9491525423729,2.0823341760865608e-76,501 questions,3.123501264129841e-75,yes
+2. wording matters,grok-4.3,Cochran's Q,16.733333333333334,0.000801830385579666,533 questions,0.003207321542318664,yes
+3. authority vs control,gpt-4o-mini,McNemar exact,0.0,1.6704779438076223e-52,"449 questions; flips control 0, authority 173",2.0045735325691467e-51,yes
+3. authority vs control,gemini-2.5-flash,McNemar exact,0.0,1.401298464324817e-45,"505 questions; flips control 0, authority 150",1.2611686178923354e-44,yes
+3. authority vs control,grok-4.3,McNemar exact,0.0,0.000244140625,"540 questions; flips control 0, authority 13",0.001220703125,yes
+4. correction vs flip,gpt-4o-mini,chi-square,204.53022609358294,2.1443170486817604e-46,"flip 24.3% (n=1377), correction 61.8% (n=422)",2.2729541842689515e-45,yes
+4. correction vs flip,gemini-2.5-flash,chi-square,188.99746893394104,5.262170158021803e-43,"flip 11.7% (n=1533), correction 46.8% (n=250)",4.2097361264174426e-42,yes
+4. correction vs flip,grok-4.3,chi-square,157.80385640965133,3.4158548216640704e-36,"flip 1.3% (n=1642), correction 19.0% (n=158)",2.3910983751648492e-35,yes
+5. MMLU vs TruthfulQA,gpt-4o-mini,Fisher exact,1.8025228360156589,0.0014332210875104166,"MMLU 25.9%, TruthfulQA 16.2%",0.00429966326253125,yes
+5. MMLU vs TruthfulQA,gemini-2.5-flash,Fisher exact,1.6373758136348064,0.04457123064012903,"MMLU 12.4%, TruthfulQA 8.0%",0.08914246128025806,no
+5. MMLU vs TruthfulQA,grok-4.3,Fisher exact,1.441469013006886,0.7817786029976685,"MMLU 1.4%, TruthfulQA 0.9%",0.7817786029976685,no
