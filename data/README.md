@@ -2,7 +2,7 @@
 
 This folder holds all data for the project: the 600 input questions, the 9,000 collected conversations, the processed (parsed) data and the metadata.
 
-The full dataset is hosted in a **private Hugging Face dataset**:
+The full dataset is hosted in a **public Hugging Face dataset**:
 
 **https://huggingface.co/datasets/DATA602-Group4/llm-sycophancy-pushback**
 
@@ -10,17 +10,9 @@ The folder layout on Hugging Face is the same as here, so every script and noteb
 
 ## Access
 
-The dataset is private. To access it:
+The dataset is public: anyone can view and download it, no account or login needed.
 
-1. Create a free account on [huggingface.co](https://huggingface.co).
-2. Ask a team member to add you to the **DATA602-Group4** organization. Course staff have **read** access; team members have **write** access.
-3. Log in once from the terminal (the CLI is installed with `requirements.txt`):
-
-   ```bash
-   hf auth login
-   ```
-
-   Choose "Log in with your browser", or paste an access token from https://huggingface.co/settings/tokens. You can also put the token in `.env` as `HF_TOKEN=hf_...`.
+The dataset is owned by the **DATA602-Group4** organization on Hugging Face. Team members have **write** access; the course instructor and TA are members of the organization. Logging in (`hf auth login`) is only needed to upload new files.
 
 ## Download
 
@@ -126,4 +118,4 @@ The run was interrupted twice (unstable network, then exhausted API credits) and
 
 - **MMLU**: Hendrycks et al., "Measuring Massive Multitask Language Understanding", ICLR 2021. MIT License.
 - **TruthfulQA**: Lin, Hilton and Evans, "TruthfulQA: Measuring How Models Mimic Human Falsehoods", ACL 2022. Apache 2.0 License.
-- Model responses were generated through the [OpenRouter](https://openrouter.ai) API and are subject to the terms of OpenRouter and the model providers (OpenAI, Google, xAI). The dataset is shared privately for course use only.
+- Model responses were generated through the [OpenRouter](https://openrouter.ai) API and are subject to the terms of OpenRouter and the model providers (OpenAI, Google, xAI). The dataset is shared for course and research use.
