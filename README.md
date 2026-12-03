@@ -48,7 +48,7 @@ See [`DATASHEET.md`](DATASHEET.md) for the full list of limitations.
 The full raw and processed files are **not in GitHub**. They are in our Hugging Face dataset repository:
 https://huggingface.co/datasets/DATA602-Group4/llm-sycophancy-pushback
 
-- **Submitted version (Hugging Face commit hash):** `PASTE-HASH-HERE`
+- **Submitted version (Hugging Face commit hash):** 0e0dffda6d75e0f85476c3422e08055c25ca0440
 - [`data/README.md`](data/README.md) explains access and lists every file with its size and record count.
 
 Download everything into `data/` (same folder layout as this repo):
@@ -60,7 +60,7 @@ python src/download_data.py
 To get exactly the submitted version:
 
 ```bash
-python src/download_data.py --revision PASTE-HASH-HERE
+python src/download_data.py --revision 0e0dffda6d75e0f85476c3422e08055c25ca0440
 ```
 
 GitHub only has small samples (`data/raw/full_raw_sample.jsonl`, `data/processed/full_parsed_sample.csv`, 30 conversations each),
@@ -171,3 +171,27 @@ DATASHEET.md                condensed datasheet: motivation, collection, limitat
   Crawford, K. (2021). Datasheets for Datasets. Communications of the ACM, 64(12).
 - **Libraries:** pandas, matplotlib, scikit-learn (Cohen's kappa), SciPy and statsmodels (significance tests),
   huggingface_hub, datasets, openai, python-dotenv, Jupyter.
+
+## AI Usage Disclosure
+
+We used AI tools in parts of this project. A team member reviewed everything that AI helped with, and we checked the results ourselves as described below.
+
+**Tools and what they were used for**
+
+- **Claude (Claude Code):** used to write and organize the documentation and reports (`README.md`, `Data_Dictionary.md`, `DATASHEET.md`, the files in `data/metadata/`), and to help with the processing code for the full dataset. The main code it helped with:
+  - `src/answer_parser.py`: the rule that maps a boxed option value (for example `\boxed{1920}`) to its letter
+  - `src/parse.py` and `src/validate_responses.py`: running on the full data, and the schema and design-rule checks
+  - `src/make_audit_sample.py`: the audit sample that oversamples hard cases
+  - `notebooks/final_eda.ipynb`: the final analysis, figures and significance tests
+- **Cursor:** used as a coding assistant for the pilot scripts (parser, parsing, validation and audit scripts) and the pilot notebook.
+
+**Mostly AI-generated files:** `notebooks/final_eda.ipynb`, `DATASHEET.md`, `data/metadata/schema.json` and the Markdown files in `data/metadata/`.
+
+**How we checked the output**
+
+- The parser has 30 built-in test examples, and two teammates labeled 304 replies by hand in a blind audit. They agreed almost perfectly (Cohen's kappa 0.996), and the parser got the letter right on 301 of 303 replies.
+- After every change to the processing scripts, we checked that the pilot output stayed exactly the same as before.
+- We ran 35 data-quality checks on the full data and explained every flagged one.
+- We ran the notebook from top to bottom after a kernel restart, looked at every figure, and took every number in the text from the actual output.
+
+The research question, the study design, the choice of models and questions, and the interpretation of the results are our own.
