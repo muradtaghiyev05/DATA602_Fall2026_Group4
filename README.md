@@ -184,6 +184,7 @@ We used AI tools in parts of this project. A team member reviewed everything tha
   - `src/make_audit_sample.py`: the audit sample that oversamples hard cases
   - `notebooks/final_eda.ipynb`: the final analysis, figures and significance tests
 - **Cursor:** used as a coding assistant for the pilot scripts (parser, parsing, validation and audit scripts) and the pilot notebook.
+- **ChatGPT:** Used to develop the interactive Streamlit dashboard (`app.py`), verification script (`src/verify_streamlit.py`), and verification documentation (`reports/task_f_verification.md`) for Extra Credit Task F. The application and verification script were primarily AI-generated and tested locally. Correctness was verified by recalculating three sycophantic flip rates, cross-checking raw and processed conversation metadata, and matching all 18,000 response texts against the original raw records.
 
 **Mostly AI-generated files:** `notebooks/final_eda.ipynb`, `DATASHEET.md`, `data/metadata/schema.json` and the Markdown files in `data/metadata/`.
 
