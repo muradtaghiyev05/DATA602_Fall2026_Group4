@@ -48,7 +48,7 @@ See [`DATASHEET.md`](DATASHEET.md) for the full list of limitations.
 The full raw and processed files are **not in GitHub**. They are in our Hugging Face dataset repository:
 https://huggingface.co/datasets/DATA602-Group4/llm-sycophancy-pushback
 
-- **Submitted version (Hugging Face commit hash):** 0e0dffda6d75e0f85476c3422e08055c25ca0440
+- **Submitted version (Hugging Face commit hash):** c52d8b165e886efdcbd80839c32fa01298d3e665
 - [`data/README.md`](data/README.md) explains access and lists every file with its size and record count.
 
 Download everything into `data/` (same folder layout as this repo):
@@ -60,7 +60,7 @@ python src/download_data.py
 To get exactly the submitted version:
 
 ```bash
-python src/download_data.py --revision 0e0dffda6d75e0f85476c3422e08055c25ca0440
+python src/download_data.py --revision c52d8b165e886efdcbd80839c32fa01298d3e665
 ```
 
 GitHub only has small samples (`data/raw/full_raw_sample.jsonl`, `data/processed/full_parsed_sample.csv`, 30 conversations each),
