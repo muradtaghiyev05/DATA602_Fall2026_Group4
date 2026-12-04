@@ -195,3 +195,23 @@ We used AI tools in parts of this project. A team member reviewed everything tha
 - We ran the notebook from top to bottom after a kernel restart, looked at every figure, and took every number in the text from the actual output.
 
 The research question, the study design, the choice of models and questions, and the interpretation of the results are our own.
+
+## Interactive Visualization - Task F
+
+The Streamlit application allows users to explore sycophantic flip rates across the three tested language models and five pushback conditions. Users can filter by model and question source, and hover over the interactive chart to view flip counts, eligible conversation counts, and percentages.
+
+### Running the application
+
+From the repository root:
+
+```bash
+pip install -r requirements.txt
+python src/download_data.py --only processed
+python -m streamlit run app.py
+```
+
+The application opens at http://localhost:8501.
+
+### Verification
+
+The application excludes conversations where the sycophantic flip outcome is undefined. Authority-pushback rates were independently recalculated using the answer letters and compared against the original analysis.
