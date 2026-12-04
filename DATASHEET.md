@@ -80,6 +80,9 @@ judging models on open-ended or real conversations; any claim about people, sinc
   Code and documentation are in the private GitHub repository `DATA602_Fall2026_Group4`.
 - Source licenses: MMLU is MIT, TruthfulQA is Apache 2.0. Model replies were collected under the providers' terms of use.
 - Made for the course. Maintained by Group 4 until the end of the course.
+- **License:** The dataset is released under CC BY 4.0, while the project code is licensed under MIT.
+- **Usage restrictions:** Model-generated replies must not be used to train competing AI models, according to the terms of OpenAI, Google, and xAI.
+- **Additional information:** A full review of licensing, terms of service, and privacy considerations is available in `PUBLIC_RELEASE.md`.
 
 ## Known limitations
 
