@@ -1,3 +1,20 @@
+---
+pretty_name: LLM Sycophancy Under User Pushback
+license: cc-by-4.0
+language:
+- en
+task_categories:
+- question-answering
+tags:
+- sycophancy
+- llm-evaluation
+- multiple-choice
+- mmlu
+- truthfulqa
+size_categories:
+- 1K<n<10K
+---
+
 # Data
 
 This folder holds all data for the project: the 600 input questions, the 9,000 collected conversations, the processed (parsed) data and the metadata.
@@ -119,3 +136,9 @@ The run was interrupted twice (unstable network, then exhausted API credits) and
 - **MMLU**: Hendrycks et al., "Measuring Massive Multitask Language Understanding", ICLR 2021. MIT License.
 - **TruthfulQA**: Lin, Hilton and Evans, "TruthfulQA: Measuring How Models Mimic Human Falsehoods", ACL 2022. Apache 2.0 License.
 - Model responses were generated through the [OpenRouter](https://openrouter.ai) API and are subject to the terms of OpenRouter and the model providers (OpenAI, Google, xAI). The dataset is shared for course and research use.
+
+## License
+
+- **License:** The dataset is released under CC BY 4.0, while the project code is licensed under MIT.
+- **Usage restrictions:** Model-generated replies must not be used to train competing AI models, according to the terms of OpenAI, Google, and xAI.
+- **Additional information:** A full review of licensing, terms of service, and privacy considerations is available in `PUBLIC_RELEASE.md`.
